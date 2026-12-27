@@ -7,9 +7,18 @@
             <h3 class="fw-bold mb-1">Laporan Pembayaran dan Pendapatan</h3>
             <p class="text-muted mb-0">Ringkasan transaksi pembayaran layanan servis.</p>
         </div>
-        <button type="button" onclick="window.print()" class="btn btn-success">
-            <i class="fas fa-print me-1"></i> Cetak
-        </button>
+        <div class="d-flex gap-2 no-print">
+            <a href="{{ route('pemilik.laporan.pembayaran', [
+                'tanggal_awal' => $tanggalAwal,
+                'tanggal_akhir' => $tanggalAkhir,
+                'export' => 'excel',
+            ]) }}" class="btn btn-outline-success">
+                <i class="fas fa-file-excel me-1"></i> Unduh Excel (CSV)
+            </a>
+            <button type="button" onclick="window.print()" class="btn btn-success no-print">
+                <i class="fas fa-print me-1"></i> Cetak
+            </button>
+        </div>
     </div>
 
     <form method="GET" action="{{ route('pemilik.laporan.pembayaran') }}" class="card border-0 shadow-sm mb-4">
@@ -18,12 +27,12 @@
                 <div class="col-md-4">
                     <label class="form-label">Tanggal Awal</label>
                     <input type="date" name="tanggal_awal" class="form-control"
-                           value="{{ request('tanggal_awal') }}">
+                           value="{{ $tanggalAwal }}">
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Tanggal Akhir</label>
                     <input type="date" name="tanggal_akhir" class="form-control"
-                           value="{{ request('tanggal_akhir') }}">
+                           value="{{ $tanggalAkhir }}">
                 </div>
                 <div class="col-md-4 d-flex gap-2">
                     <button class="btn btn-success" type="submit"><i class="fas fa-filter me-1"></i> Terapkan</button>

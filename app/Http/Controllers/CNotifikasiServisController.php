@@ -84,14 +84,14 @@ class CNotifikasiServisController extends Controller
             $query->where('sr.request_status', $request->status);
         }
 
-        $servis = $query
+        $dataServis = $query
             ->orderByDesc('sr.submitted_at')
             ->paginate(10)
             ->withQueryString();
 
         return view(
             'notifikasi.admin.index',
-            compact('servis')
+            compact('dataServis')
         );
     }
 

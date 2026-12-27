@@ -639,7 +639,7 @@
                 <i class="fas fa-money-bill-wave"></i><span class="menu-label">Laporan Pembayaran</span>
             </a>
             <a href="{{ route('pemilik.laporan.cetak') }}" class="{{ request()->routeIs('pemilik.laporan.cetak') ? 'active' : '' }}">
-                <i class="fas fa-print"></i><span class="menu-label">Cetak Laporan</span>
+                <i class="fas fa-print"></i><span class="menu-label">Cetak & Excel Laporan</span>
             </a>
             <a href="{{ route('pemilik.pemantauan.penugasan') }}" class="{{ request()->routeIs('pemilik.pemantauan.*') ? 'active' : '' }}">
                 <i class="fas fa-tasks"></i><span class="menu-label">Penugasan & Pengembalian</span>

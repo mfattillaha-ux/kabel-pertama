@@ -257,6 +257,16 @@
             <p>Informasi dan rekapitulasi seluruh aktivitas operasional layanan servis.</p>
         </div>
         <div class="d-flex gap-2 no-print">
+            <a href="{{ route('pemilik.laporan.operasional', [
+                'tanggal_awal' => $tanggalAwal,
+                'tanggal_akhir' => $tanggalAkhir,
+                'status_servis' => $statusServis,
+                'jenis_perangkat' => $jenisPerangkat,
+                'teknisi' => $teknisiId,
+                'export' => 'excel',
+            ]) }}" class="btn-laporan-outline">
+                <i class="fas fa-file-excel me-1"></i> Unduh Excel (CSV)
+            </a>
             <button type="button" onclick="window.print()" class="btn-laporan">
                 <i class="fas fa-print me-1"></i> Cetak Laporan
             </button>
@@ -517,9 +527,6 @@
             <span class="laporan-muted">
                 Menampilkan {{ $dataLaporan->count() }} data laporan.
             </span>
-            <button type="button" onclick="window.print()" class="btn-laporan no-print">
-                <i class="fas fa-print me-1"></i> Cetak Data
-            </button>
         </div>
     </div>
 

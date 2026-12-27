@@ -7,9 +7,18 @@
             <h3 class="fw-bold mb-1">Cetak dan Unduh Laporan Operasional</h3>
             <p class="text-muted mb-0">Pilih periode laporan operasional servis yang ingin dicetak atau disimpan.</p>
         </div>
-        <button type="button" onclick="window.print()" class="btn btn-success">
-            <i class="fas fa-print me-1"></i> Cetak / Simpan PDF
-        </button>
+        <div class="d-flex gap-2 no-print">
+            <a href="{{ route('pemilik.laporan.operasional', [
+                'tanggal_awal' => $tanggalAwal,
+                'tanggal_akhir' => $tanggalAkhir,
+                'export' => 'excel',
+            ]) }}" class="btn btn-outline-success">
+                <i class="fas fa-file-excel me-1"></i> Unduh Excel (CSV)
+            </a>
+            <button type="button" onclick="window.print()" class="btn btn-success no-print">
+                <i class="fas fa-print me-1"></i> Cetak / Simpan PDF
+            </button>
+        </div>
     </div>
 
     <form method="GET" action="{{ route('pemilik.laporan.cetak') }}" class="card border-0 shadow-sm mb-4">
@@ -17,11 +26,11 @@
             <div class="row g-3 align-items-end">
                 <div class="col-md-4">
                     <label class="form-label">Tanggal Awal</label>
-                    <input type="date" name="tanggal_awal" class="form-control" value="{{ request('tanggal_awal') }}">
+                    <input type="date" name="tanggal_awal" class="form-control" value="{{ $tanggalAwal }}">
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Tanggal Akhir</label>
-                    <input type="date" name="tanggal_akhir" class="form-control" value="{{ request('tanggal_akhir') }}">
+                    <input type="date" name="tanggal_akhir" class="form-control" value="{{ $tanggalAkhir }}">
                 </div>
                 <div class="col-md-4 d-flex gap-2">
                     <button type="submit" class="btn btn-success"><i class="fas fa-filter me-1"></i> Tampilkan</button>
@@ -35,7 +44,8 @@
         <div class="card-header bg-white">
             <h5 class="fw-bold mb-1">Laporan Operasional Servis</h5>
             <div class="text-muted small">
-                Periode: {{ request('tanggal_awal', '-') }} sampai {{ request('tanggal_akhir', '-') }}
+                Periode: {{ \Carbon\Carbon::parse($tanggalAwal)->format('d/m/Y') }}
+                sampai {{ \Carbon\Carbon::parse($tanggalAkhir)->format('d/m/Y') }}
             </div>
         </div>
         <div class="card-body table-responsive">

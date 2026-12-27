@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Carbon\Carbon;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CPemantauanPelaporanController extends Controller
 {
@@ -18,7 +20,7 @@ class CPemantauanPelaporanController extends Controller
 
     private function periksaAkses()
     {
-        if (!Auth::check() || Auth::user()->level !== 'pemilik_toko') {
+        if (! Auth::check() || Auth::user()->level !== 'pemilik_toko') {
             abort(403, 'Anda tidak memiliki akses ke halaman ini.');
         }
     }
@@ -243,11 +245,21 @@ class CPemantauanPelaporanController extends Controller
                 Rule::exists('users', 'id')
                     ->where('level', 'teknisi'),
             ],
+            'export' => [
+                'nullable',
+                Rule::in(['excel']),
+            ],
         ]);
 
         $statusServis = $validated['status_servis'] ?? '';
         $jenisPerangkat = $validated['jenis_perangkat'] ?? '';
         $teknisiId = $validated['teknisi'] ?? '';
+        $daftarStatus = $this->daftarStatus();
+        $namaPerangkat = [
+            'komputer_desktop' => 'Komputer Desktop',
+            'laptop' => 'Laptop',
+            'printer' => 'Printer',
+        ];
 
         $query = DB::table('service_requests as sr')
             ->leftJoin('users as pelanggan', 'sr.customer_id', '=', 'pelanggan.id')
@@ -297,9 +309,41 @@ class CPemantauanPelaporanController extends Controller
             ->orderByDesc('sr.submitted_at')
             ->get();
 
-        $jumlahLaporan = $dataLaporan->count();
+        if (($validated['export'] ?? null) === 'excel') {
+            $rows = $dataLaporan->map(function ($laporan, $index) use ($daftarStatus, $namaPerangkat) {
+                return [
+                    $index + 1,
+                    $laporan->request_code,
+                    $laporan->nama_pelanggan ?? '-',
+                    $namaPerangkat[$laporan->device_category]
+                        ?? ucfirst(str_replace('_', ' ', $laporan->device_category)),
+                    trim(($laporan->device_brand ?? '').' '.($laporan->device_model ?? '')) ?: '-',
+                    $laporan->service_name ?? '-',
+                    $laporan->nama_teknisi ?: 'Belum ditugaskan',
+                    Carbon::parse($laporan->submitted_at)->format('d/m/Y H:i'),
+                    $daftarStatus[$laporan->request_status]
+                        ?? ucfirst(str_replace('_', ' ', $laporan->request_status)),
+                ];
+            });
 
-        $daftarStatus = $this->daftarStatus();
+            return $this->streamCsvDownload(
+                'laporan-operasional.csv',
+                [
+                    'No.',
+                    'Kode Servis',
+                    'Pelanggan',
+                    'Perangkat',
+                    'Merek dan Model',
+                    'Jenis Layanan',
+                    'Teknisi',
+                    'Tanggal Pengajuan',
+                    'Status',
+                ],
+                $rows
+            );
+        }
+
+        $jumlahLaporan = $dataLaporan->count();
 
         $rekapStatus = $dataLaporan
             ->groupBy('request_status')
@@ -311,12 +355,6 @@ class CPemantauanPelaporanController extends Controller
                 ];
             })
             ->values();
-
-        $namaPerangkat = [
-            'komputer_desktop' => 'Komputer Desktop',
-            'laptop' => 'Laptop',
-            'printer' => 'Printer',
-        ];
 
         $rekapPerangkat = $dataLaporan
             ->groupBy('device_category')
@@ -369,12 +407,16 @@ class CPemantauanPelaporanController extends Controller
         $tanggalAwal = $tanggal['tanggalAwal'];
         $tanggalAkhir = $tanggal['tanggalAkhir'];
 
-        $request->validate([
+        $validated = $request->validate([
             'tanggal_awal' => ['nullable', 'date'],
             'tanggal_akhir' => [
                 'nullable',
                 'date',
                 'after_or_equal:tanggal_awal',
+            ],
+            'export' => [
+                'nullable',
+                Rule::in(['excel']),
             ],
         ]);
 
@@ -406,6 +448,38 @@ class CPemantauanPelaporanController extends Controller
 
                 return $item;
             });
+
+        if (($validated['export'] ?? null) === 'excel') {
+            $rows = $dataPembayaran->map(function ($item, $index) {
+                return [
+                    $index + 1,
+                    $item->payment_code,
+                    $item->invoice_code,
+                    $item->request_code,
+                    $item->nama_pelanggan,
+                    Carbon::parse($item->tanggal_pembayaran)->format('d/m/Y'),
+                    $item->payment_method,
+                    (float) $item->nominal,
+                    $item->status_pembayaran,
+                ];
+            });
+
+            return $this->streamCsvDownload(
+                'laporan-pembayaran.csv',
+                [
+                    'No.',
+                    'Kode Pembayaran',
+                    'Kode Tagihan',
+                    'Kode Servis',
+                    'Pelanggan',
+                    'Tanggal Pembayaran',
+                    'Metode Pembayaran',
+                    'Nominal (Rp)',
+                    'Status Pembayaran',
+                ],
+                $rows
+            );
+        }
 
         $jumlahTransaksi = $dataPembayaran->count();
 
@@ -627,5 +701,48 @@ class CPemantauanPelaporanController extends Controller
             'tanggalAwal',
             'tanggalAkhir'
         ));
+    }
+
+    private function streamCsvDownload(
+        string $filename,
+        array $headers,
+        iterable $rows
+    ): StreamedResponse {
+        return response()->streamDownload(function () use ($headers, $rows): void {
+            $output = fopen('php://output', 'w');
+
+            if ($output === false) {
+                throw new RuntimeException('File laporan tidak dapat dibuat.');
+            }
+
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, $headers, ';', '"', '');
+
+            foreach ($rows as $row) {
+                $safeRow = array_map(
+                    fn ($value) => $this->protectCsvCell($value),
+                    $row
+                );
+
+                fputcsv($output, $safeRow, ';', '"', '');
+            }
+
+            fclose($output);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function protectCsvCell(mixed $value): string|int|float
+    {
+        if (is_int($value) || is_float($value)) {
+            return $value;
+        }
+
+        $value = (string) ($value ?? '');
+
+        return preg_match('/^[\x00-\x20]*[=+\-@]/', $value) === 1
+            ? "'".$value
+            : $value;
     }
 }
